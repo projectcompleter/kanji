@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Kanji tracing</title>
+<meta name="claude:search" content="A kanji tracing app for the Kaishi 1.5k Japanese deck, made for iPad and Apple Pencil. Search the deck's words by kana reading, add them to a list, then trace each one whole, kana included, on squared practice paper and recall its reading and meaning like a flashcard. Vermilion and white, in the style of Japanese handwriting practice sheets.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kanji">
+<meta name="theme-color" content="#c8321a">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<style>
+:root{color-scheme:light dark;--red:#c8321a;--bg:light-dark(#fff,#1d1513);--ink:light-dark(#1c1412,#f8ece8);--soft:light-dark(#6d5650,#c3a69e);--wash:light-dark(#fdebe6,#33201b);--line:light-dark(#efc3b8,#5d362c);--mark:light-dark(#c8321a,#ff8f78);--ghost:light-dark(#f3b6a8,#7d4537);
+--jp:"Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP","Noto Serif JP",serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Avenir Next","Hiragino Sans","Noto Sans CJK JP",system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+button{font:inherit;font-weight:600;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;min-height:44px;padding:8px 16px;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--red);border-color:var(--red);color:#fff}
+:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+h1,h2,p{margin:0}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+#home{min-height:100%}
+header{position:sticky;top:0;z-index:2;background:var(--red);color:#fff;padding:calc(12px + env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) 12px max(20px,env(safe-area-inset-left));display:flex;align-items:center;gap:16px}
+header h1{font-size:24px;line-height:1.1;flex:1}
+header button{background:#fff;color:#a82611;border-color:#fff;padding-inline:22px}
+header :focus-visible{outline-color:#fff}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,36%);max-width:1240px;margin:auto;min-height:calc(100vh - 68px)}
+.find{padding:20px max(20px,env(safe-area-inset-right)) 40px max(20px,env(safe-area-inset-left))}
+#q{width:100%;font:inherit;font-size:20px;color:var(--ink);background:var(--bg);border:2px solid var(--red);border-radius:12px;padding:12px 16px}
+#q::placeholder{color:var(--soft)}
+#info{color:var(--soft);font-size:14px;margin:10px 0 4px}
+.row{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr) auto;gap:4px 16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.row b{font:400 38px/1.2 var(--jp);min-width:114px}
+.row p{overflow-wrap:anywhere}.row p+p{font-size:14px;color:var(--soft)}
+.row button{min-width:92px}.row button.on{background:var(--wash);color:var(--mark)}
+#more{margin-top:16px}
+@media(max-width:700px){.row{grid-template-columns:minmax(0,1fr) auto}.row div{grid-row:2;grid-column:1/-1}.cols{grid-template-columns:minmax(0,1fr)}.mine{order:-1}}
+</style>
+<main id="home">
+<header><h1>Kanji tracing</h1><button id="go" disabled>Start</button></header>
+<div class="cols">
+<section class="find">
+<input id="q" type="search" lang="ja" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Search words by reading" placeholder="Search by reading, like きく">
+<p id="info" aria-live="polite">Loading words</p>
+<div id="rows"></div>
+<button id="more" hidden>Show more</button>
+</section>
+
+<style>
+.mine{background:var(--wash);padding:20px max(20px,env(safe-area-inset-right)) 28px 20px}
+.mine>div:first-child{display:flex;align-items:center;justify-content:space-between;min-height:44px}
+.mine h2{font-size:20px}
+#grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#grid:empty{display:none}
+#grid button{border-color:var(--mark);border-radius:4px;padding:4px 12px;min-height:52px;font:400 28px/1.2 var(--jp)}
+.mine p{color:var(--soft);font-size:14px;margin-top:12px}
+.mine details{margin-top:20px;font-size:14px;color:var(--soft)}.mine summary{min-height:32px;cursor:pointer}.mine a{color:var(--mark)}
+#acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+</style>
+<aside class="mine">
+<div><h2 id="n">My list</h2></div>
+<div id="grid"></div>
+<p id="hint"></p>
+<div id="acts"><button id="over" hidden>Start session over</button><button id="clr" hidden>Clear list</button></div>
+<p id="off" hidden></p>
+<details><summary>Sources</summary>Kanji and words come from the Kaishi 1.5k deck. Stroke shapes: <a href="https://kanjivg.tagaini.net">KanjiVG</a> by Ulrich Apel (CC BY-SA 3.0). Readings and meanings: KANJIDIC and JMdict, property of the <a href="https://www.edrdg.org/edrdg/licence.html">EDRDG</a> (CC BY-SA).</details>
+</aside>
+</div></main>
+
+<style>
+#play{position:fixed;inset:0;background:var(--bg);display:grid;grid-template-rows:auto minmax(0,1fr);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+.bar{background:var(--red);color:#fff;display:flex;align-items:center;gap:14px;padding:calc(8px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left))}
+.bar button{background:none;border-color:#ffffff80;color:#fff}
+.bar span{flex:1;text-align:center;font-weight:600}
+.desk{display:grid;gap:18px;padding:20px max(20px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));min-height:0}
+.desk.wide{grid-template-columns:auto minmax(280px,1fr)}
+.desk:not(.wide){grid-template-rows:auto minmax(0,1fr)}
+#sheet{position:relative;box-sizing:content-box;border:solid var(--mark);border-width:3px 1px 1px 3px;justify-self:center;align-self:start;background:linear-gradient(90deg,transparent calc(100% - 2px),var(--mark) 0) 0 0/var(--c) var(--c),linear-gradient(transparent calc(100% - 2px),var(--mark) 0) 0 0/var(--c) var(--c),linear-gradient(90deg,transparent calc(50% - 1px),var(--line) 0 calc(50% + .5px),transparent 0) 0 0/var(--c) var(--c),linear-gradient(transparent calc(50% - 1px),var(--line) 0 calc(50% + .5px),transparent 0) 0 0/var(--c) var(--c),var(--bg)}
+#sheet>*{position:absolute;inset:0;width:100%;height:100%}
+#ref{pointer-events:none;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#ink{touch-action:none;cursor:crosshair}
+.side{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:16px}
+.tools{display:flex;flex-wrap:wrap;gap:8px}.tools button{padding-inline:13px}
+.tools [aria-pressed=true]{background:var(--wash);color:var(--mark);border-color:var(--mark)}
+#ans{overflow:auto;align-self:stretch}
+#ans h2{font-size:32px;line-height:1.2;margin-bottom:2px}
+#ans .mean{font-size:18px;margin-bottom:12px}
+#ans ul{list-style:none;padding:0;margin:14px 0 0}
+#ans li{padding:8px 0;border-top:1px solid var(--line)}#ans li b{font:400 24px/1.3 var(--jp);margin-right:8px}#ans li small{display:block;font-size:14px;color:var(--soft)}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:12px}.pick button{min-height:64px;font-size:18px}.pick .wide{grid-column:1/-1}
+@media(min-width:900px){.desk:not(.wide) .side{grid-template-columns:auto minmax(0,1fr) 320px;grid-template-rows:minmax(0,1fr)}.desk:not(.wide) .tools{flex-direction:column;flex-wrap:wrap;align-content:start;max-height:200px}.desk:not(.wide) .pick{align-self:start}}
+#end{place-content:center;text-align:center;gap:18px;padding:24px;display:grid}
+#end h2{font-size:44px;line-height:1.1}#end p{font-size:18px;color:var(--soft)}#end div{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:6px 8px 6px 18px;display:flex;align-items:center;gap:12px;z-index:5;max-width:92vw}
+#toast button{background:none;border:0;color:inherit;text-decoration:underline}
+</style>
+<section id="play" hidden>
+<div class="bar"><button id="quit">Close</button><span id="left" aria-live="polite"></span><button id="back" disabled>Undo mark</button></div>
+<div class="desk" id="desk">
+<div id="sheet"><svg id="ref" aria-hidden="true"></svg><canvas id="ink" aria-label="Trace the word here"></canvas></div>
+<div class="side">
+<div class="tools"><button id="undo">Undo stroke</button><button id="wipe">Erase all</button><button id="play1">Show strokes</button><button id="num" aria-pressed="true">Numbers</button></div>
+<div id="ans" aria-live="polite"></div>
+<div class="pick"><button id="show" class="main wide">Show answer</button><button id="bad" hidden>Got it wrong</button><button id="ok" class="main" hidden>Got it right</button></div>
+</div></div>
+<div id="end" hidden><h2>All done</h2><p id="sum"></p><div><button id="again" class="main">Trace them again</button><button id="home2">Back to my list</button></div></div>
+</section>
+<div id="toast" role="status" hidden><span></span><button>Undo</button></div>
+
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const KEY='kanji-tracing-v2';
+let S={list:[],run:null,num:true},old=null;
+try{const v=localStorage.getItem(KEY);v?Object.assign(S,JSON.parse(v)):old=JSON.parse(localStorage.getItem('kanji-tracing-v1'))}catch{}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+let D=[],M=new Map(),C=new Map(),max=40; // D words, M word by spelling, C stroke data by character
+const isK=c=>!!C.get(c)?.m;
+
+/* ---- search ---- */
+const hira=s=>s.replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt()-96));
+const R={};
+{const v='aiueo',add=(p,k)=>[...k].forEach((c,i)=>{if(c!=='-')R[p+v[i]]=c});
+Object.entries({'':'あいうえお',k:'かきくけこ',g:'がぎぐげご',s:'さしすせそ',z:'ざじずぜぞ',t:'たちつてと',d:'だぢづでど',n:'なにぬねの',h:'はひふへほ',b:'ばびぶべぼ',p:'ぱぴぷぺぽ',m:'まみむめも',y:'や-ゆ-よ',r:'らりるれろ',w:'わ---を'}).forEach(e=>add(...e));
+Object.assign(R,{shi:'し',chi:'ち',tsu:'つ',fu:'ふ',ji:'じ'});
+Object.entries({ky:'き',gy:'ぎ',sh:'し',sy:'し',ch:'ち',ty:'ち',j:'じ',jy:'じ',zy:'じ',ny:'に',hy:'ひ',by:'び',py:'ぴ',my:'み',ry:'り'}).forEach(([p,k])=>{R[p+'a']=k+'ゃ';R[p+'u']=k+'ゅ';R[p+'o']=k+'ょ'})}
+// Plain letters: full-width letters from the Japanese keyboard, accents and any spacing are evened out
+const tidy=s=>hira(s.normalize('NFKC').normalize('NFD').replace(/[\u0300-\u036f]/g,'').normalize('NFC')).toLowerCase().replace(/[\s\u200b.\-_・]/g,'').replace(/’/g,"'");
+// Romaji or kana to {e: finished readings, p: possible beginnings}. "tats" is unfinished, so p holds たつ.
+function kana(s){
+  let o='',i=0;
+  while(i<s.length){
+    let hit=0;
+    for(let n=3;n;n--){const t=s.substr(i,n);if(t.length===n&&R[t]){o+=R[t];i+=n;hit=1;break}}
+    if(hit)continue;
+    const rest=s.slice(i),c=s[i],d=s[i+1];
+    if(/^[a-z]+$/.test(rest)){
+      const next=[...new Set(Object.keys(R).filter(k=>k.startsWith(rest)).map(k=>o+R[k]))];
+      if(rest==='n')return {e:[o+'ん'],p:[o+'ん',...next]};
+      if(rest==='nn')return {e:[o+'ん'],p:[o+'ん']};
+      if(next.length)return {e:[],p:rest.length===1?[...next,o+'っ']:next};
+    }
+    if(c==='n'&&d==="'"){o+='ん';i+=2}
+    else if(c==='n'){o+='ん';i+=d==='n'&&!/[aiueoy]/.test(s[i+2]||'')?2:1}
+    else if(c==='m'&&/[bpm]/.test(d||'')){o+='ん';i++}
+    else if(/[a-z]/.test(c)&&(c===d||(c==='t'&&d==='c'))){o+='っ';i++}
+    else if(/[ぁ-ゖー]/.test(c)){o+=c;i++}
+    else return {e:[],p:[]};
+  }
+  return o?{e:[o],p:[o]}:{e:[],p:[]};
+}
+// Long vowels are often dropped in romaji (gakko, tokyo), so compare without them too
+const short=s=>s.replace(/([おこそとのほもよろごぞどぼぽょ])[うおー]/g,'$1').replace(/([うくすつぬふむゆるぐずづぶぷゅ])[うー]/g,'$1');
+function index(k){
+  k.r=k.a.flatMap(a=>a[0].split('・').map(hira)); // whole-word readings
+  k.f=k.r.map(short);
+  k.m=k.a.map(a=>a[1].toLowerCase());
+  k.c=new Set(k.p);                               // how the deck reads each kanji
+}
+function score(k,q,en,raw){
+  if(raw===k.w)return 0;
+  if([...raw].some(c=>isK(c)&&k.w.includes(c)))return k.w.includes(raw)?1:6;
+  let s=9;
+  if(q){
+    const {e,p,f}=q;
+    if(e.some(x=>k.r.includes(x)))s=1;
+    else if(f&&e.some(x=>k.f.includes(short(x))))s=2;
+    else if(p.some(x=>k.r.some(r=>r.startsWith(x))))s=3;
+    else if(e.some(x=>k.c.has(x)))s=4;
+    else if(p.some(x=>x.length>1&&k.r.some(r=>r.includes(x))))s=5;
+    else if(f&&p.some(x=>x.length>1&&k.f.some(r=>r.startsWith(short(x)))))s=5;
+  }
+  if(en.length>1&&s>2){
+    const t=k.m.flatMap(m=>m.split(/[,;] /));
+    if(t.some(x=>x===en||x==='to '+en))s=2;
+    else if(en.length>2&&t.some(x=>x.startsWith(en)))s=Math.min(s,4);
+    else if(en.length>2&&t.some(x=>x.split(/[^a-z']+/).includes(en)))s=Math.min(s,5);
+  }
+  return s;
+}
+const dot=s=>esc(s).replace('.','·');
+const reading=k=>k.a.map(a=>esc(a[0])).join('、');
+const sense=(k,n)=>[...new Set(k.a.flatMap(a=>a[1].split('; ').slice(0,n)))].map(esc).join('; ');
+function rows(){
+  if(!D.length)return;
+  const raw=$('q').value.normalize('NFKC').trim(),flat=tidy(raw),en=/^[a-z' -]+$/i.test(raw)?raw.toLowerCase():'',q={...kana(flat),f:/[a-z]/.test(flat)};
+  const hits=raw?D.map((k,i)=>[score(k,q,en,raw.replace(/\s/g,'')),i,k]).filter(h=>h[0]<9).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(h=>h[2]):D;
+  $('info').textContent=raw?(hits.length?hits.length+(hits.length===1?' match':' matches'):'No word with kanji in the deck matches that'):'All '+D.length.toLocaleString('en')+' words with kanji, in deck order';
+  $('rows').innerHTML=hits.slice(0,max).map(k=>{
+    const on=S.list.includes(k.w);
+    return `<div class="row"><b lang="ja">${k.w}</b><div><p lang="ja">${reading(k)}</p><p>${sense(k,3)}</p>${k.x?'<p>From an example sentence</p>':''}</div><button data-k="${k.w}" class="${on?'on':''}" aria-pressed="${on}" aria-label="${on?'Remove':'Add'} ${k.w}">${on?'Added':'Add'}</button></div>`}).join('');
+  $('more').hidden=hits.length<=max;
+}
+
+/* ---- list ---- */
+function list(){
+  const n=S.list.length,r=S.run;
+  $('n').textContent=n?`My list (${n})`:'My list';
+  $('grid').innerHTML=S.list.map(k=>`<button lang="ja" data-k="${k}" aria-label="Remove ${k}">${k}</button>`).join('');
+  $('hint').textContent=n?'Tap a word to remove it.':'Add words from the search results, then press Start.';
+  $('clr').hidden=!n;$('over').hidden=!r;
+  $('over').disabled=!n;
+  $('go').disabled=!n&&!r;
+  $('go').textContent=r?`Resume (${r.q.length} left)`:'Start';
+}
+const refresh=()=>{save();rows();list()};
+let tt;
+function toast(msg,undo){
+  const t=$('toast');t.firstChild.textContent=msg;t.hidden=false;
+  t.lastChild.onclick=()=>{undo();t.hidden=true};
+  clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,5000);
+}
+function drop(k){const old=[...S.list];S.list=S.list.filter(x=>x!==k);refresh();toast(k+' removed',()=>{S.list=old;refresh()})}
+$('rows').onclick=e=>{const k=e.target.dataset.k;if(!k)return;
+  if(S.list.includes(k))drop(k);else{S.list.push(k);refresh()}
+  $('rows').querySelector(`[data-k="${k}"]`)?.focus({preventScroll:true})};
+$('grid').onclick=e=>{const k=e.target.dataset.k;if(k)drop(k)};
+$('clr').onclick=()=>{const old=S.list;S.list=[];refresh();toast('List cleared',()=>{S.list=old;refresh()})};
+let last='';
+const seek=()=>{const v=$('q').value;if(v===last)return;last=v;max=40;rows();try{sessionStorage.q=v}catch{}};
+for(const t of ['input','compositionupdate','compositionend','keyup','change','search'])$('q').addEventListener(t,()=>{seek();setTimeout(seek)}); // the Japanese keyboard can skip input events
+$('more').onclick=()=>{max+=80;rows()};
+
+/* ---- session ---- */
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+let open=false,prev=null;
+function begin(){S.run={q:shuffle([...S.list]),total:S.list.length,miss:0,shown:false};prev=null;save();enter()}
+function enter(){
+  $('q').blur();$('toast').hidden=true;$('home').hidden=true;$('play').hidden=false;open=true;
+  card();
+}
+function leave(){$('play').hidden=true;$('home').hidden=false;open=false;stopAnim();refresh()}
+function card(){
+  const r=S.run,fin=!r||!r.q.length;
+  $('desk').hidden=fin;$('end').hidden=!fin;$('back').disabled=!prev;
+  $('left').textContent=fin?'':`${r.total-r.q.length} of ${r.total} done`;
+  if(fin)return;
+  strokes=[];live=null;pid=null;side();fit();ref();
+}
+function side(){
+  const r=S.run,k=M.get(r.q[0]),on=r.shown;
+  $('show').hidden=on;$('ok').hidden=$('bad').hidden=!on;
+  $('ans').innerHTML=!on?'':k.a.map(a=>`<h2 lang="ja">${esc(a[0])}</h2><p class="mean">${esc(a[1])}</p>`).join('')+
+    `<ul>${[...new Set(k.w)].filter(isK).map(c=>{const d=C.get(c);return `<li><b lang="ja">${c}</b>${esc(d.m.slice(0,3).join(', '))}<small lang="ja">${[...d.kun.slice(0,4),...d.on].map(dot).join('、')}</small></li>`}).join('')}</ul>`;
+  $('ans').scrollTop=0;
+}
+function mark(ok){
+  const r=S.run;if(!r||!r.shown)return;
+  prev=JSON.stringify(r);
+  const k=r.q.shift();
+  if(!ok){r.miss++;r.q.splice(r.q.length?1+(Math.random()*r.q.length|0):0,0,k)}
+  r.shown=false;
+  if(!r.q.length){
+    $('sum').textContent=`${r.total} ${r.total===1?'word':'words'} traced, `+(r.miss?`${r.miss} wrong ${r.miss===1?'answer':'answers'} along the way.`:'every one right first time.');
+    S.run=null;
+  }
+  save();card();
+}
+const reveal=()=>{if(S.run&&!S.run.shown){S.run.shown=true;save();side()}};
+$('go').onclick=()=>{prev=null;S.run?enter():begin()};
+$('over').onclick=begin;$('again').onclick=begin;
+$('quit').onclick=$('home2').onclick=leave;
+$('show').onclick=reveal;$('ok').onclick=()=>mark(true);$('bad').onclick=()=>mark(false);
+$('back').onclick=()=>{if(prev){S.run=JSON.parse(prev);prev=null;save();card()}};
+addEventListener('keydown',e=>{if(!open||e.repeat||e.metaKey||e.ctrlKey)return;
+  if(e.key===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();reveal()}
+  else if(e.key==='1')mark(false);else if(e.key==='2')mark(true)});
+
+/* ---- reference kanji ---- */
+let timers=[];
+const stopAnim=()=>{timers.forEach(clearTimeout);timers=[]};
+const cell=(i,x=0,y=0)=>`translate(${i%cols*109+x} ${(i/cols|0)*109+y})`;
+const each=f=>[...S.run.q[0]].map((c,i)=>f(C.get(c),i)).join('');
+function ref(){
+  stopAnim();
+  $('num').setAttribute('aria-pressed',S.num);
+  $('ref').innerHTML=`<g style="stroke:var(--ghost);stroke-width:5.5">${each((k,i)=>`<g transform="${cell(i)}">${k.s.map(d=>`<path d="${d}"/>`).join('')}</g>`)}</g><g id="an" style="stroke:var(--mark);stroke-width:5.5"></g>`+
+    (S.num?`<g style="fill:var(--mark);stroke:none;font:600 6px 'Avenir Next',sans-serif">${each((k,i)=>`<g transform="${cell(i)}">${k.n.map((p,j)=>`<text x="${p[0]}" y="${p[1]}">${j+1}</text>`).join('')}</g>`)}</g>`:'');
+}
+function animate(){
+  ref();const g=$('an'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;let t=0;
+  [...S.run.q[0]].forEach((c,i)=>{C.get(c).s.forEach(d=>{
+    const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',d);p.setAttribute('transform',cell(i));
+    const n=p.getTotalLength();
+    timers.push(setTimeout(()=>{
+      g.append(p);
+      if(!calm&&p.animate){p.style.strokeDasharray=n+' '+(n+20);p.animate([{strokeDashoffset:n},{strokeDashoffset:0}],{duration:200+n*7,easing:'ease-in-out'})}
+    },t));
+    t+=320+n*7;
+  });t+=250});
+  timers.push(setTimeout(ref,t+700));
+}
+$('play1').onclick=animate;
+$('num').onclick=()=>{S.num=!S.num;save();ref()};
+
+/* ---- ink ---- */
+const cv=$('ink'),cx=cv.getContext('2d');
+let strokes=[],live=null,pid=null,ptype='',pen=false;
+let cols=1,px=100; // squares per line, canvas pixels per square; ink is stored in squares
+function fit(){
+  if(!open||!S.run)return;
+  const n=[...S.run.q[0]].length,st=getComputedStyle($('desk')),W=$('desk').clientWidth-parseFloat(st.paddingLeft)-parseFloat(st.paddingRight)-4,H=$('desk').clientHeight-parseFloat(st.paddingTop)-parseFloat(st.paddingBottom)-4;
+  if(W<=0)return;
+  const wide=W>H*1.1,side=wide&&n===1; // one character sits beside the answer, longer words above it
+  const w=side?W-300:W,h=side?H:wide?H-210:Math.min(H-300,H*.62);
+  let best=0,bc=n;
+  for(let c=n;c;c--){const s=Math.min(w/c,h/Math.ceil(n/c));if(s>best*(best<130?1.05:1.6)){best=s;bc=c}}
+  best=Math.max(60,Math.floor(best));
+  if(bc!==cols){strokes=[];live=null;pid=null;cols=bc}
+  $('desk').classList.toggle('wide',side);
+  const s=$('sheet').style,r=Math.ceil(n/bc);
+  s.setProperty('--c',best+'px');s.width=best*bc+'px';s.height=best*r+'px';
+  $('ref').setAttribute('viewBox',`0 0 ${bc*109} ${r*109}`);
+  const q=Math.min(devicePixelRatio||1,2);px=best*q;
+  const cw=Math.round(best*bc*q),ch=Math.round(best*r*q);
+  if(cv.width!==cw||cv.height!==ch){cv.width=cw;cv.height=ch}
+  draw();
+}
+function seg(s,i){
+  // smooth curve between midpoints, width follows Pencil pressure
+  const a=s[Math.max(0,i-2)],b=s[Math.max(0,i-1)],c=s[i],W=px;
+  cx.lineWidth=W*(.014+.042*(b[2]+c[2])/2);cx.beginPath();
+  if(i===0){cx.moveTo(c[0]*W,c[1]*W);cx.lineTo(c[0]*W+.01,c[1]*W)}
+  else{cx.moveTo((a[0]+b[0])/2*W,(a[1]+b[1])/2*W);cx.quadraticCurveTo(b[0]*W,b[1]*W,(b[0]+c[0])/2*W,(b[1]+c[1])/2*W)}
+  cx.stroke();
+}
+const tail=s=>{const n=s.length;if(n<2)return;const b=s[n-2],c=s[n-1],W=px;cx.lineWidth=W*(.014+.042*c[2]);cx.beginPath();cx.moveTo((b[0]+c[0])/2*W,(b[1]+c[1])/2*W);cx.lineTo(c[0]*W,c[1]*W);cx.stroke()};
+function draw(){
+  cx.clearRect(0,0,cv.width,cv.height);
+  cx.strokeStyle=getComputedStyle(document.body).color;cx.lineCap=cx.lineJoin='round';
+  for(const s of strokes){s.forEach((_,i)=>seg(s,i));tail(s)}
+  if(live)live.forEach((_,i)=>seg(live,i));
+  $('undo').disabled=$('wipe').disabled=!strokes.length;
+}
+addEventListener('resize',()=>{const c=cols;fit();if(open&&S.run&&c!==cols)ref()});
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);
+let box;
+const pt=e=>[(e.clientX-box.left)/box.width*cols,(e.clientY-box.top)/box.width*cols,e.pointerType==='pen'?e.pressure:.45];
+cv.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='pen')pen=true;
+  if(e.pointerType==='touch'&&pen)return; // palm resting while the Pencil is in use
+  if(e.pointerType==='mouse'&&e.button)return;
+  if(pid!==null&&!(e.pointerType==='pen'&&ptype==='touch'))return;
+  e.preventDefault();stopAnim();if($('an')?.childNodes.length)ref();
+  box=cv.getBoundingClientRect();pid=e.pointerId;ptype=e.pointerType;
+  live=[pt(e)];try{cv.setPointerCapture(pid)}catch{}
+  draw();
+});
+cv.addEventListener('pointermove',e=>{
+  if(e.pointerId!==pid||!live)return;
+  const ev=e.getCoalescedEvents?.()||[];
+  for(const x of ev.length?ev:[e]){const p=pt(x),l=live[live.length-1];if(Math.hypot(p[0]-l[0],p[1]-l[1])<.0015)continue;live.push(p);seg(live,live.length-1)}
+});
+const up=e=>{if(e.pointerId!==pid)return;pid=null;if(live){strokes.push(live);live=null}draw()};
+cv.addEventListener('pointerup',up);
+cv.addEventListener('pointercancel',e=>{if(e.pointerId!==pid)return;if(ptype==='pen')return up(e);pid=null;live=null;draw()});
+// keeps iPadOS Scribble, scrolling and the magnifier away from the paper
+for(const t of ['touchstart','touchmove'])$('sheet').addEventListener(t,e=>e.preventDefault(),{passive:false});
+document.addEventListener('gesturestart',e=>{if(open)e.preventDefault()});
+$('undo').onclick=()=>{strokes.pop();draw()};
+$('wipe').onclick=()=>{strokes=[];draw()};
+
+/* ---- offline ---- */
+async function offline(){
+  if(!('serviceWorker' in navigator)||!/^http/.test(location.protocol)||window.claude||self!==top)return;
+  try{
+    await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;
+    navigator.storage?.persist?.();
+    const app=navigator.standalone||matchMedia('(display-mode:standalone)').matches;
+    $('off').textContent=app?'Saved on this iPad. Works offline.':'Saved for offline use. In Safari, tap Share, then Add to Home Screen, and build your list in the app that appears there.';
+    $('off').hidden=false;
+  }catch{}
+}
+async function boot(){
+  try{last=$('q').value=sessionStorage.q||''}catch{}
+  list();
+  try{
+    const get=async f=>{const r=await fetch(f);if(!r.ok)throw 0;return r.json()};
+    const [w,c]=await Promise.all([get('words.json'),get('kanji.json')]);
+    c.forEach(x=>C.set(x.k,x));w.forEach(index);D=w;
+  }catch{$('info').textContent='The word list did not load. Check that words.json and kanji.json are next to index.html, then reload.';$('go').disabled=true;return}
+  D.forEach(k=>M.set(k.w,k));
+  // lists from the first version held single kanji: swap each for its first word in the deck
+  if(old?.list)S.list=[...new Set(old.list.map(c=>(M.get(c)||D.find(k=>k.w.includes(c)))?.w))];
+  S.list=S.list.filter(k=>M.has(k));
+  if(S.run){S.run.q=S.run.q.filter(k=>M.has(k));if(!S.run.q.length)S.run=null}
+  refresh();offline();
+}
+boot();
+}
+</script>
+</body></html>
